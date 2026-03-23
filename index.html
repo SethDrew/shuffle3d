@@ -3,215 +3,40 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>iPod Shuffle — Powered by Open Audio</title>
-<meta name="description" content="An iPod Shuffle clone that plays random tracks from the Open Audio library. Press play and discover something new.">
-<meta property="og:title" content="iPod Shuffle — Powered by Open Audio">
-<meta property="og:description" content="An iPod Shuffle clone that plays random tracks from the Open Audio library. Press play and discover something new.">
+<title>Shuffle 2.0 — Powered by Open Audio</title>
+<meta name="description" content="A shuffle music player powered by Open Audio. Press play and discover something new.">
+<meta property="og:title" content="Shuffle 2.0 — Powered by Open Audio">
+<meta property="og:description" content="A shuffle music player powered by Open Audio. Press play and discover something new.">
 <meta property="og:image" content="https://shuffle.audius.community/og-image.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="iPod Shuffle — Powered by Open Audio">
-<meta name="twitter:description" content="An iPod Shuffle clone that plays random tracks from the Open Audio library. Press play and discover something new.">
+<meta name="twitter:title" content="Shuffle 2.0 — Powered by Open Audio">
+<meta name="twitter:description" content="A shuffle music player powered by Open Audio. Press play and discover something new.">
 <meta name="twitter:image" content="https://shuffle.audius.community/og-image.png">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='15' y='5' width='70' height='90' rx='15' fill='%235eb8e8'/><circle cx='50' cy='45' r='25' fill='%231a1a1a'/><circle cx='50' cy='45' r='10' fill='%232e2e2e'/><polygon points='48,40 48,50 55,45' fill='%23999'/><rect x='30' y='75' width='40' height='5' rx='2' fill='rgba(0,0,0,0.2)'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='10' y='10' width='80' height='80' rx='16' fill='%23c488ff'/><circle cx='50' cy='50' r='25' fill='%23eae5df'/><circle cx='50' cy='50' r='10' fill='%23d5cdc3'/><polygon points='48,44 48,56 56,50' fill='%23706860'/></svg>">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  :root {
-    --body-color: #c0c0c0;
-    --body-highlight: #e8e8e8;
-    --body-shadow: #909090;
-    --body-edge: #a0a0a0;
-    --pad-bg: #1a1a1a;
-    --pad-ring: #2a2a2a;
-    --btn-color: #222;
-    --btn-hover: #333;
-    --text-color: #fff;
-  }
-
   body {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
     background: #1a1a1a;
     font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
-    overflow: hidden;
     user-select: none;
   }
+  canvas { display: block; position: relative; z-index: 1; }
 
-  /* ── Shuffle body ── */
-  .shuffle {
-    position: relative;
-    width: 180px;
-    height: 310px;
-    border-radius: 18px;
-    background: linear-gradient(
-      135deg,
-      var(--body-highlight) 0%,
-      var(--body-color) 30%,
-      var(--body-shadow) 100%
-    );
-    box-shadow:
-      0 8px 32px rgba(0,0,0,0.5),
-      inset 0 1px 0 rgba(255,255,255,0.4),
-      inset 0 -1px 0 rgba(0,0,0,0.2);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-top: 20px;
-  }
-
-  /* Clip on the back (visible as a ridge on one side) */
-  .shuffle::before {
-    content: '';
-    position: absolute;
-    top: 50px;
-    right: -6px;
-    width: 6px;
-    height: 120px;
-    background: linear-gradient(
-      to right,
-      var(--body-shadow),
-      var(--body-edge)
-    );
-    border-radius: 0 4px 4px 0;
-  }
-
-  /* Status indicator LED */
-  .led {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #333;
-    margin-bottom: 8px;
-    transition: background 0.3s;
-    box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
-  }
-  .led.playing { background: #4cff4c; box-shadow: 0 0 6px #4cff4c, inset 0 1px 2px rgba(0,0,0,0.3); }
-  .led.loading { background: #ffaa00; box-shadow: 0 0 6px #ffaa00, inset 0 1px 2px rgba(0,0,0,0.3); animation: pulse 1s infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
-
-  /* ── Control pad ── */
-  .controls {
-    position: relative;
-    width: 140px;
-    height: 140px;
-    border-radius: 50%;
-    background: var(--pad-bg);
-    box-shadow:
-      inset 0 2px 8px rgba(0,0,0,0.6),
-      0 1px 0 rgba(255,255,255,0.15);
-    margin-top: 10px;
-  }
-
-  /* Center play/pause button */
-  .btn-center {
-    position: absolute;
-    top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    width: 52px; height: 52px;
-    border-radius: 50%;
-    background: linear-gradient(145deg, #2e2e2e, #1a1a1a);
-    border: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
-    z-index: 2;
-    transition: transform 0.1s;
-  }
-  .btn-center:active { transform: translate(-50%, -50%) scale(0.95); }
-  .btn-center svg { fill: #999; width: 20px; height: 20px; }
-
-  /* Directional buttons */
-  .btn-dir {
-    position: absolute;
-    background: none;
-    border: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1;
-    transition: transform 0.1s;
-  }
-  .btn-dir:active { transform: scale(0.9); }
-  .btn-dir svg { fill: #777; width: 14px; height: 14px; }
-
-  .btn-up    { top: 6px;   left: 50%; transform: translateX(-50%); width: 40px; height: 30px; }
-  .btn-down  { bottom: 6px; left: 50%; transform: translateX(-50%); width: 40px; height: 30px; }
-  .btn-left  { left: 6px;  top: 50%; transform: translateY(-50%); width: 30px; height: 40px; }
-  .btn-right { right: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 40px; }
-
-  .btn-up:active    { transform: translateX(-50%) scale(0.9); }
-  .btn-down:active  { transform: translateX(-50%) scale(0.9); }
-  .btn-left:active  { transform: translateY(-50%) scale(0.9); }
-  .btn-right:active { transform: translateY(-50%) scale(0.9); }
-
-  /* ── Track info overlay ── */
-  .track-info {
-    position: absolute;
-    bottom: 24px;
-    left: 0; right: 0;
-    text-align: center;
-    padding: 0 16px;
-  }
-  .track-title {
-    font-size: 11px;
-    font-weight: 600;
-    color: rgba(0,0,0,0.7);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 160px;
-    margin: 0 auto;
-  }
-  .track-artist {
-    font-size: 9px;
-    font-weight: 500;
-    color: rgba(0,0,0,0.45);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 140px;
-    margin: 2px auto 0;
-  }
-
-  /* Voiceover-style tooltip */
-  .voiceover {
-    position: absolute;
-    top: -60px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(0,0,0,0.85);
-    color: #fff;
-    padding: 8px 14px;
-    border-radius: 10px;
-    font-size: 12px;
-    white-space: nowrap;
+  .overlay {
+    position: fixed;
     pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.3s;
-    max-width: 260px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    z-index: 10;
   }
-  .voiceover.show { opacity: 1; }
 
-  /* Volume bar */
   .volume-bar {
-    position: absolute;
-    top: -40px;
-    left: 50%;
+    top: 64px; left: 50%;
     transform: translateX(-50%);
-    width: 120px;
-    height: 4px;
-    background: rgba(0,0,0,0.5);
+    width: 140px; height: 4px;
+    background: rgba(255,255,255,0.15);
     border-radius: 2px;
-    pointer-events: none;
     opacity: 0;
     transition: opacity 0.3s;
   }
@@ -223,104 +48,559 @@
     transition: width 0.15s;
   }
 
-  /* ── Footer ── */
-  .footer {
-    margin-top: 32px;
+  .track-info {
+    bottom: 38px; left: 50%;
+    transform: translateX(-50%);
     text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 300px;
+    font-size: 9px;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 0.3px;
+  }
+
+  .footer {
+    bottom: 20px; left: 50%;
+    transform: translateX(-50%);
+    pointer-events: auto;
   }
   .footer a {
-    color: #666;
+    color: rgba(255,255,255,0.4);
     text-decoration: none;
-    font-size: 12px;
-    letter-spacing: 0.5px;
+    font-size: 9px;
+    letter-spacing: 0.3px;
     transition: color 0.2s;
   }
   .footer a:hover { color: #cc44ff; }
 
-  /* ── Artwork bg ── */
   .bg-art {
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
     background-size: cover;
     background-position: center;
-    filter: blur(60px) brightness(0.3);
+    filter: blur(80px) brightness(0.25);
     opacity: 0;
-    transition: opacity 1s, background-image 1s;
-    z-index: -1;
+    transition: opacity 1.5s, background-image 1s;
+    z-index: 0;
+    pointer-events: none;
   }
   .bg-art.visible { opacity: 1; }
+
 </style>
 </head>
 <body>
 
 <div class="bg-art" id="bgArt"></div>
-
-<div class="voiceover" id="voiceover"></div>
-<div class="volume-bar" id="volumeBar">
+<div class="overlay volume-bar" id="volumeBar">
   <div class="volume-fill" id="volumeFill" style="width:80%"></div>
 </div>
-
-<div class="shuffle" id="shuffleBody">
-  <div class="led" id="led"></div>
-
-  <div class="controls">
-    <button class="btn-dir btn-up" id="btnVolUp" title="Volume Up">
-      <svg viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" transform="rotate(-90 12 12)"/></svg>
-    </button>
-    <button class="btn-dir btn-down" id="btnVolDown" title="Volume Down">
-      <svg viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" transform="rotate(90 12 12)"/></svg>
-    </button>
-    <button class="btn-dir btn-left" id="btnPrev" title="Previous">
-      <svg viewBox="0 0 24 24"><polygon points="6,6 6,18 8,18 8,6"/><polygon points="18,6 8.5,12 18,18"/></svg>
-    </button>
-    <button class="btn-dir btn-right" id="btnNext" title="Next">
-      <svg viewBox="0 0 24 24"><polygon points="16,6 16,18 18,18 18,6"/><polygon points="6,6 15.5,12 6,18"/></svg>
-    </button>
-    <button class="btn-center" id="btnPlay" title="Play/Pause">
-      <svg id="iconPlay" viewBox="0 0 24 24"><polygon points="8,5 19,12 8,19"/></svg>
-      <svg id="iconPause" viewBox="0 0 24 24" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-    </button>
-  </div>
-
-  <div class="track-info">
-    <div class="track-title" id="trackTitle">iPod Shuffle</div>
-    <div class="track-artist" id="trackArtist">Press play</div>
-  </div>
-</div>
-
-<div class="footer">
+<div class="overlay track-info" id="trackInfo"></div>
+<div class="overlay footer">
   <a href="https://openaudio.org" target="_blank" rel="noopener">Powered by Open Audio</a>
 </div>
 
-<script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+// ══════════════════════════════════════
+// Constants
+// ══════════════════════════════════════
+const W = 2.9, H = 3.16, D = 0.55
+const CR = 0.4, BV = 0.07
+const WHEEL_R = 1.05, CENTER_R = 0.40
+const WHEEL_Y = 0.1
+const LED_R = 0.06
 const API = 'https://api.audius.co/v1'
 
-// ── Color themes (iPod Shuffle 4th gen colors) ──
+const AUDIUS_SVG = `<svg fill="none" height="1024" viewBox="0 0 1024 1024" width="1024" xmlns="http://www.w3.org/2000/svg"><path d="m565.381 127.013c-17.861-31.0313-26.811-46.5471-38.476-51.7452-10.189-4.5484-21.814-4.5484-32.004-.0197-11.684 5.1982-20.634 20.6942-38.554 51.7059l-277.256 480.004c-17.901 31.012-26.87 46.508-25.533 59.228 1.161 11.105 6.964 21.186 15.992 27.763 10.327 7.522 28.228 7.541 64.008 7.561l99.573.059c13.238 0 19.867 0 25.788-1.91 5.252-1.693 10.071-4.489 14.182-8.171 4.623-4.175 7.947-9.904 14.576-21.384l101.854-176.344c.59-1.024 1.24-1.989 1.928-2.875 10.366-13.33 31.552-12.365 40.344 2.895l120.502 209.226c1.082 1.871 1.869 3.801 2.4 5.73 4.17 14.965-6.924 30.914-23.565 30.894l-199.578-.138c-13.238 0-19.867 0-25.788 1.91-5.252 1.693-10.071 4.489-14.182 8.171-4.623 4.175-7.947 9.904-14.576 21.384l-49.845 86.282c-17.901 31.011-26.87 46.507-25.533 59.227 1.161 11.105 6.964 21.187 15.992 27.763 10.327 7.522 28.228 7.541 64.008 7.561l550.048.355c35.781.019 53.661.039 64.008-7.483 9.026-6.556 14.856-16.638 16.016-27.723 1.33-12.72-7.6-28.236-25.458-59.267z" fill="__COLOR__"/></svg>`
+
 const COLORS = [
-  { body: '#c0c0c0', hi: '#e8e8e8', sh: '#909090', edge: '#a0a0a0' }, // silver
-  { body: '#2d2d2f', hi: '#4a4a4c', sh: '#1a1a1c', edge: '#333' },     // space gray
-  { body: '#f5c842', hi: '#ffe066', sh: '#c9a030', edge: '#d4aa30' },   // gold
-  { body: '#e8b4b8', hi: '#f5d0d3', sh: '#c89498', edge: '#d4a0a4' },   // pink
-  { body: '#5eb8e8', hi: '#8ed0f0', sh: '#3a90c0', edge: '#4aa0d0' },   // blue
-  { body: '#7bc67b', hi: '#a0dca0', sh: '#5aa05a', edge: '#68b468' },   // green
-  { body: '#b8a0d8', hi: '#d0c0e8', sh: '#9070b0', edge: '#a088c8' },   // purple
-  { body: '#e84040', hi: '#ff6666', sh: '#c02020', edge: '#d03030' },   // (PRODUCT)RED
+  { body: '#d4d4d4', hi: '#f0f0f0', sh: '#a0a0a0', edge: '#b8b8b8', name: 'Silver' },
+  { body: '#5a5a5e', hi: '#78787c', sh: '#3a3a3e', edge: '#4a4a4e', name: 'Space Gray' },
+  { body: '#ffd84d', hi: '#ffed80', sh: '#e6b800', edge: '#f0c820', name: 'Gold' },
+  { body: '#ff8fa0', hi: '#ffb0bc', sh: '#e06878', edge: '#f07888', name: 'Pink' },
+  { body: '#40b0ff', hi: '#70ccff', sh: '#1088dd', edge: '#2898ee', name: 'Blue' },
+  { body: '#50d050', hi: '#80ee80', sh: '#30a830', edge: '#40c040', name: 'Green' },
+  { body: '#c488ff', hi: '#dab0ff', sh: '#9050e0', edge: '#a868f0', name: 'Purple' },
+  { body: '#ff2020', hi: '#ff5555', sh: '#cc0000', edge: '#e01010', name: 'RED' },
 ]
+const colorTheme = COLORS[Math.floor(Math.random() * COLORS.length)]
 
-function applyColor() {
-  const c = COLORS[Math.floor(Math.random() * COLORS.length)]
-  const el = document.getElementById('shuffleBody')
-  el.style.background = `linear-gradient(135deg, ${c.hi} 0%, ${c.body} 30%, ${c.sh} 100%)`
-  el.querySelector('::before')
-  document.documentElement.style.setProperty('--body-shadow', c.sh)
-  document.documentElement.style.setProperty('--body-edge', c.edge)
-  // Update the clip pseudo-element via CSS variable
-  el.style.setProperty('--clip-shadow', c.sh)
-  el.style.setProperty('--clip-edge', c.edge)
+// ══════════════════════════════════════
+// Three.js Setup
+// ══════════════════════════════════════
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+renderer.setSize(window.innerWidth, window.innerHeight)
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 2.2
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+document.body.prepend(renderer.domElement)
+
+const scene = new THREE.Scene()
+scene.background = null
+
+const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 100)
+camera.position.set(0, 0.1, 36)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.07
+controls.minDistance = 16
+controls.maxDistance = 60
+controls.enablePan = true
+controls.rotateSpeed = 0.8
+controls.target.set(0, 0, 0)
+
+// ── Lighting ──
+scene.add(new THREE.AmbientLight(0xffffff, 0.5))
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.0)
+keyLight.position.set(4, 6, 8)
+keyLight.castShadow = true
+keyLight.shadow.mapSize.set(1024, 1024)
+scene.add(keyLight)
+
+const fillLight = new THREE.DirectionalLight(0x99aacc, 0.6)
+fillLight.position.set(-5, 3, 4)
+scene.add(fillLight)
+
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.5)
+rimLight.position.set(1, -1, -6)
+scene.add(rimLight)
+
+const topLight = new THREE.DirectionalLight(0xffffff, 0.4)
+topLight.position.set(0, 8, 2)
+scene.add(topLight)
+
+// ── Environment for reflections ──
+const pmrem = new THREE.PMREMGenerator(renderer)
+const envScene = new THREE.Scene()
+envScene.background = new THREE.Color(0x556068)
+const envGeo = new THREE.PlaneGeometry(40, 40)
+const ceilMesh = new THREE.Mesh(envGeo, new THREE.MeshBasicMaterial({ color: 0xaabbcc, side: THREE.DoubleSide }))
+ceilMesh.position.y = 12; ceilMesh.rotation.x = Math.PI / 2
+envScene.add(ceilMesh)
+const floorMesh = new THREE.Mesh(envGeo, new THREE.MeshBasicMaterial({ color: 0x334455, side: THREE.DoubleSide }))
+floorMesh.position.y = -12; floorMesh.rotation.x = -Math.PI / 2
+envScene.add(floorMesh)
+const wallMesh = new THREE.Mesh(envGeo, new THREE.MeshBasicMaterial({ color: 0x778899, side: THREE.DoubleSide }))
+wallMesh.position.z = -15
+envScene.add(wallMesh)
+const envMap = pmrem.fromScene(envScene, 0.04).texture
+scene.environment = envMap
+pmrem.dispose()
+
+// ══════════════════════════════════════
+// Helpers
+// ══════════════════════════════════════
+function createRoundedRectShape(w, h, r) {
+  const s = new THREE.Shape()
+  const x = -w / 2, y = -h / 2
+  s.moveTo(x + r, y)
+  s.lineTo(x + w - r, y)
+  s.quadraticCurveTo(x + w, y, x + w, y + r)
+  s.lineTo(x + w, y + h - r)
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+  s.lineTo(x + r, y + h)
+  s.quadraticCurveTo(x, y + h, x, y + h - r)
+  s.lineTo(x, y + r)
+  s.quadraticCurveTo(x, y, x + r, y)
+  return s
 }
-applyColor()
 
-// ── Image mirror helper ──
+function createBrushedNormalMap() {
+  const size = 512
+  const c = document.createElement('canvas')
+  c.width = size; c.height = size
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = 'rgb(128,128,255)'
+  ctx.fillRect(0, 0, size, size)
+  for (let y = 0; y < size; y++) {
+    const v = 128 + (Math.random() * 8 - 4)
+    ctx.strokeStyle = `rgb(128,${Math.round(v)},255)`
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(size, y)
+    ctx.stroke()
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(2, 2)
+  return tex
+}
+
+// ══════════════════════════════════════
+// Build Shuffle 2.0
+// ══════════════════════════════════════
+const ipod = new THREE.Group()
+const clickTargets = []
+
+// ── Body ──
+const bodyShape = createRoundedRectShape(W, H, CR)
+const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+  depth: D - BV * 2,
+  bevelEnabled: true,
+  bevelThickness: BV,
+  bevelSize: BV,
+  bevelSegments: 5,
+  curveSegments: 16
+})
+bodyGeo.translate(0, 0, -(D - BV * 2) / 2)
+
+const brushedNormal = createBrushedNormalMap()
+const bodyMat = new THREE.MeshPhysicalMaterial({
+  color: new THREE.Color(colorTheme.body),
+  metalness: 0.7,
+  roughness: 0.25,
+  clearcoat: 0.35,
+  clearcoatRoughness: 0.15,
+  normalMap: brushedNormal,
+  normalScale: new THREE.Vector2(0.12, 0.12),
+  envMapIntensity: 1.4,
+})
+const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat)
+bodyMesh.castShadow = true
+bodyMesh.receiveShadow = true
+ipod.add(bodyMesh)
+
+// ── Front face accent edge (subtle ring around where wheel sits) ──
+const frontZ = D / 2
+
+// ── Click Wheel ──
+function createWheelTexture() {
+  const size = 512, cx = size / 2, cy = size / 2, r = size / 2
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const ctx = c.getContext('2d')
+
+  // Fill entire canvas solid (no transparent edges)
+  ctx.fillStyle = '#b8b0a5'
+  ctx.fillRect(0, 0, size, size)
+
+  // Inset shadow — dark at outer edge fading inward
+  const insetGrad = ctx.createRadialGradient(cx, cy, r * 0.82, cx, cy, r)
+  insetGrad.addColorStop(0, 'rgba(0,0,0,0)')
+  insetGrad.addColorStop(0.6, 'rgba(0,0,0,0.06)')
+  insetGrad.addColorStop(1, 'rgba(0,0,0,0.2)')
+  ctx.fillStyle = insetGrad
+  ctx.fillRect(0, 0, size, size)
+
+  // Inner circle gap (center button area)
+  const innerR = r * (CENTER_R / WHEEL_R)
+  ctx.fillStyle = 'rgba(55,50,44,0.95)'
+  ctx.beginPath()
+  ctx.arc(cx, cy, innerR + 2, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Icon styling - dark gray, clearly visible
+  const iconDist = r * 0.70
+  const iconColor = 'rgba(55,50,44,0.95)'
+
+  // + (volume up) at top
+  ctx.fillStyle = iconColor
+  ctx.font = 'bold 28px -apple-system, Helvetica'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('+', cx, cy - iconDist)
+
+  // − (volume down) at bottom
+  ctx.font = 'bold 32px -apple-system, Helvetica'
+  ctx.fillText('−', cx, cy + iconDist)
+
+  // Previous |◀◀ at left
+  const lx = cx - iconDist, ly = cy
+  const ts = 9
+  ctx.fillStyle = iconColor
+  ctx.fillRect(lx - ts * 2.8, ly - ts * 1.1, ts * 0.5, ts * 2.2)
+  for (let i = 0; i < 2; i++) {
+    const ox = lx - ts * 1.5 * i
+    ctx.beginPath()
+    ctx.moveTo(ox - ts * 1.1, ly)
+    ctx.lineTo(ox + ts * 0.2, ly - ts * 1.1)
+    ctx.lineTo(ox + ts * 0.2, ly + ts * 1.1)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  // Next ▶▶| at right
+  const rx = cx + iconDist, ry = cy
+  ctx.fillRect(rx + ts * 2.3, ry - ts * 1.1, ts * 0.5, ts * 2.2)
+  for (let i = 0; i < 2; i++) {
+    const ox = rx + ts * 1.5 * i
+    ctx.beginPath()
+    ctx.moveTo(ox + ts * 1.1, ry)
+    ctx.lineTo(ox - ts * 0.2, ry - ts * 1.1)
+    ctx.lineTo(ox - ts * 0.2, ry + ts * 1.1)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  return new THREE.CanvasTexture(c)
+}
+
+const wheelTex = createWheelTexture()
+const wheelGeo = new THREE.CircleGeometry(WHEEL_R, 64)
+const wheelMat = new THREE.MeshStandardMaterial({
+  map: wheelTex,
+  metalness: 0.0,
+  roughness: 0.6,
+})
+const wheelMesh = new THREE.Mesh(wheelGeo, wheelMat)
+wheelMesh.position.set(0, WHEEL_Y, frontZ + 0.015)
+wheelMesh.userData = { action: 'wheel' }
+clickTargets.push(wheelMesh)
+ipod.add(wheelMesh)
+
+
+// ── Center Button ──
+let playTexture, pauseTexture
+
+function createCenterTexture(playing) {
+  const size = 128, cx = size / 2, cy = size / 2
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const ctx = c.getContext('2d')
+
+  // Fill entire canvas solid (no transparent edges)
+  ctx.fillStyle = '#c0b8ad'
+  ctx.fillRect(0, 0, size, size)
+
+  ctx.fillStyle = 'rgba(55,50,44,0.9)'
+  if (playing) {
+    // Pause icon
+    const bw = 10, bh = 30, gap = 8
+    ctx.fillRect(cx - gap - bw, cy - bh / 2, bw, bh)
+    ctx.fillRect(cx + gap, cy - bh / 2, bw, bh)
+  } else {
+    // Play icon
+    ctx.beginPath()
+    ctx.moveTo(cx - 10, cy - 18)
+    ctx.lineTo(cx - 10, cy + 18)
+    ctx.lineTo(cx + 16, cy)
+    ctx.closePath()
+    ctx.fill()
+  }
+  return new THREE.CanvasTexture(c)
+}
+
+playTexture = createCenterTexture(false)
+pauseTexture = createCenterTexture(true)
+
+const centerGeo = new THREE.CircleGeometry(CENTER_R, 64)
+const centerMat = new THREE.MeshStandardMaterial({
+  map: playTexture,
+  metalness: 0.0,
+  roughness: 0.55,
+})
+const centerMesh = new THREE.Mesh(centerGeo, centerMat)
+centerMesh.position.set(0, WHEEL_Y, frontZ + 0.025)
+centerMesh.userData = { action: 'play' }
+clickTargets.push(centerMesh)
+ipod.add(centerMesh)
+
+// ── LED ──
+const ledGeo = new THREE.SphereGeometry(LED_R, 16, 16)
+const ledMat = new THREE.MeshBasicMaterial({ color: 0x222222 })
+const ledMesh = new THREE.Mesh(ledGeo, ledMat)
+ledMesh.position.set(0, WHEEL_Y + WHEEL_R + 0.25, frontZ + 0.015)
+ipod.add(ledMesh)
+
+
+// ── Back: Clip ──
+const clipW = 1.6, clipH = 2.2, clipThick = 0.05
+const clipShape = createRoundedRectShape(clipW, clipH, 0.15)
+const clipGeo = new THREE.ExtrudeGeometry(clipShape, {
+  depth: clipThick,
+  bevelEnabled: true,
+  bevelThickness: 0.02,
+  bevelSize: 0.02,
+  bevelSegments: 2,
+})
+const clipMat = new THREE.MeshPhysicalMaterial({
+  color: new THREE.Color(colorTheme.body),
+  metalness: 0.7,
+  roughness: 0.25,
+  clearcoat: 0.35,
+  clearcoatRoughness: 0.15,
+  normalMap: brushedNormal,
+  normalScale: new THREE.Vector2(0.12, 0.12),
+  envMapIntensity: 1.4,
+})
+const clipGroup = new THREE.Group()
+const clipMesh = new THREE.Mesh(clipGeo, clipMat)
+clipMesh.castShadow = true
+clipMesh.position.set(0, -0.15, 0)
+clipGroup.add(clipMesh)
+
+// Clip spring hinge at top
+const hingeGeo = new THREE.CylinderGeometry(0.06, 0.06, clipW * 0.7, 12)
+hingeGeo.rotateZ(Math.PI / 2)
+const hingeMesh = new THREE.Mesh(hingeGeo, clipMat)
+hingeMesh.position.set(0, clipH / 2 - 0.3, clipThick / 2)
+clipGroup.add(hingeMesh)
+
+// Clip tip (bottom rounded end)
+const tipGeo = new THREE.CylinderGeometry(0.06, 0.06, clipW * 0.5, 12)
+tipGeo.rotateZ(Math.PI / 2)
+const tipMesh = new THREE.Mesh(tipGeo, clipMat)
+tipMesh.position.set(0, -clipH / 2 + 0.05, clipThick + 0.02)
+clipGroup.add(tipMesh)
+
+clipGroup.position.set(0, -0.1, -D / 2 - clipThick - 0.08)
+clipGroup.rotation.x = 0.06
+ipod.add(clipGroup)
+
+// ── Back: Audius Logo ──
+function createLogoTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 512
+  const ctx = c.getContext('2d')
+  ctx.clearRect(0, 0, 512, 512)
+
+  // Determine logo color (polished, lighter shade of body)
+  const col = new THREE.Color(colorTheme.hi)
+  const logoColor = `rgb(${Math.round(col.r * 255)},${Math.round(col.g * 255)},${Math.round(col.b * 255)})`
+  const svgStr = AUDIUS_SVG.replace('__COLOR__', logoColor)
+
+  const img = new Image()
+  const blob = new Blob([svgStr], { type: 'image/svg+xml' })
+  const url = URL.createObjectURL(blob)
+  img.onload = () => {
+    const pad = 80
+    ctx.drawImage(img, pad, pad, 512 - pad * 2, 512 - pad * 2)
+    logoTexture.needsUpdate = true
+    URL.revokeObjectURL(url)
+  }
+  img.src = url
+  return new THREE.CanvasTexture(c)
+}
+
+const logoTexture = createLogoTexture()
+const logoPlaneGeo = new THREE.PlaneGeometry(1.3, 1.3)
+const logoMat = new THREE.MeshPhysicalMaterial({
+  map: logoTexture,
+  transparent: true,
+  metalness: 0.95,
+  roughness: 0.1,
+  clearcoat: 0.5,
+  envMapIntensity: 1.5,
+  side: THREE.DoubleSide,
+})
+const logoMesh = new THREE.Mesh(logoPlaneGeo, logoMat)
+logoMesh.position.set(0, 0.2, -D / 2 - 0.005)
+logoMesh.rotation.y = Math.PI
+ipod.add(logoMesh)
+
+// ── Bottom edge: subtle line detail ──
+const bottomLineGeo = new THREE.BoxGeometry(W * 0.3, 0.01, 0.01)
+const bottomLineMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.5, roughness: 0.5 })
+const bottomLineMesh = new THREE.Mesh(bottomLineGeo, bottomLineMat)
+bottomLineMesh.position.set(0, -H / 2 - 0.005, D / 2 - 0.1)
+ipod.add(bottomLineMesh)
+
+scene.add(ipod)
+
+// Slight tilt to hint at 3D depth
+ipod.rotation.x = 0.05
+ipod.rotation.y = 0.08
+
+// ══════════════════════════════════════
+// Button Interaction (Raycasting)
+// ══════════════════════════════════════
+const raycaster = new THREE.Raycaster()
+const mouse = new THREE.Vector2()
+let pointerStart = null
+let pointerMoved = false
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  pointerStart = { x: e.clientX, y: e.clientY }
+  pointerMoved = false
+})
+
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!pointerStart) return
+  const dx = e.clientX - pointerStart.x
+  const dy = e.clientY - pointerStart.y
+  if (dx * dx + dy * dy > 36) pointerMoved = true
+})
+
+renderer.domElement.addEventListener('pointerup', e => {
+  if (pointerMoved || !pointerStart) { pointerStart = null; return }
+  pointerStart = null
+
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1
+
+  raycaster.setFromCamera(mouse, camera)
+  const hits = raycaster.intersectObjects(clickTargets, false)
+
+  if (hits.length === 0) return
+
+  const hit = hits[0]
+  const obj = hit.object
+  const action = obj.userData.action
+
+  // Visual press feedback
+  const origScale = obj.scale.clone()
+  obj.scale.multiplyScalar(0.93)
+  setTimeout(() => obj.scale.copy(origScale), 120)
+
+  if (action === 'play') {
+    handlePlayPause()
+  } else if (action === 'wheel') {
+    // Determine quadrant from hit point
+    const local = new THREE.Vector3()
+    obj.worldToLocal(local.copy(hit.point))
+    const dist = Math.sqrt(local.x * local.x + local.y * local.y)
+    if (dist < CENTER_R) {
+      handlePlayPause()
+      return
+    }
+    const angle = Math.atan2(local.x, local.y) * 180 / Math.PI
+    if (angle > -45 && angle <= 45) handleVolUp()
+    else if (angle > 45 && angle <= 135) handleNext()
+    else if (angle > -135 && angle <= -45) handlePrev()
+    else handleVolDown()
+  }
+})
+
+// Hover cursor
+renderer.domElement.addEventListener('mousemove', e => {
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1
+  raycaster.setFromCamera(mouse, camera)
+  const hits = raycaster.intersectObjects(clickTargets, false)
+  renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab'
+})
+
+// ══════════════════════════════════════
+// Audio State & API
+// ══════════════════════════════════════
+let tracks = [], queue = [], currentIdx = -1
+const audio = new Audio()
+let volume = 0.8, isPlaying = false
+audio.volume = volume
+
+const trackInfoEl = document.getElementById('trackInfo')
+const volumeBarEl = document.getElementById('volumeBar')
+const volumeFillEl = document.getElementById('volumeFill')
+const bgArt = document.getElementById('bgArt')
+
 function getImageUrls(artworkObj, size = '480x480') {
   if (!artworkObj) return []
   const primary = artworkObj[size] || artworkObj['150x150']
@@ -332,7 +612,6 @@ function getImageUrls(artworkObj, size = '480x480') {
   return [primary, ...mirrors.map(root => root.replace(/\/$/, '') + path)]
 }
 
-// ── Stream URL with mirror fallback ──
 function getStreamUrls(streamObj) {
   if (!streamObj) return []
   const primary = streamObj.url || streamObj
@@ -344,28 +623,15 @@ function getStreamUrls(streamObj) {
   return [primary, ...mirrors.map(root => root.replace(/\/$/, '') + path)]
 }
 
-// ── State ──
-let tracks = []
-let queue = []
-let currentIdx = -1
-let audio = new Audio()
-let volume = 0.8
-let isPlaying = false
-audio.volume = volume
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+}
 
-const led = document.getElementById('led')
-const titleEl = document.getElementById('trackTitle')
-const artistEl = document.getElementById('trackArtist')
-const voiceover = document.getElementById('voiceover')
-const volumeBar = document.getElementById('volumeBar')
-const volumeFill = document.getElementById('volumeFill')
-const bgArt = document.getElementById('bgArt')
-const iconPlay = document.getElementById('iconPlay')
-const iconPause = document.getElementById('iconPause')
-
-// ── Fetch tracks ──
 async function fetchTracks() {
-  led.className = 'led loading'
+  setLED('loading')
   try {
     const res = await fetch(`${API}/tracks/trending?limit=50`)
     const json = await res.json()
@@ -376,27 +642,16 @@ async function fetchTracks() {
     console.error('Failed to fetch tracks:', e)
     showVoiceover('Connection error')
   }
-  led.className = 'led'
+  setLED('off')
 }
 
-function shuffleArray(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]]
-  }
-}
-
-// ── Playback ──
 async function playTrack(index) {
   if (!queue.length) return
   currentIdx = ((index % queue.length) + queue.length) % queue.length
   const track = queue[currentIdx]
 
-  titleEl.textContent = track.title || 'Unknown'
-  artistEl.textContent = track.user?.name || 'Unknown Artist'
   showVoiceover(`${track.title} — ${track.user?.name || ''}`)
 
-  // Background artwork
   const artUrls = getImageUrls(track.artwork, '480x480')
   if (artUrls.length) {
     loadMirrorImage(artUrls, url => {
@@ -405,14 +660,13 @@ async function playTrack(index) {
     })
   }
 
-  // Stream audio with mirror fallback
   const streamUrls = getStreamUrls(track.stream)
   if (!streamUrls.length) {
     showVoiceover('No stream available')
     return playTrack(currentIdx + 1)
   }
 
-  led.className = 'led loading'
+  setLED('loading')
   const loaded = await tryStreamUrls(streamUrls)
   if (!loaded) {
     showVoiceover('Stream failed, skipping...')
@@ -421,8 +675,8 @@ async function playTrack(index) {
 
   audio.play()
   isPlaying = true
-  led.className = 'led playing'
-  updatePlayIcon()
+  setLED('playing')
+  updateCenterButton()
 }
 
 function tryStreamUrls(urls, idx = 0) {
@@ -430,13 +684,11 @@ function tryStreamUrls(urls, idx = 0) {
     if (idx >= urls.length) return resolve(false)
     audio.src = urls[idx]
     audio.load()
-
     const timeout = setTimeout(() => {
       audio.oncanplaythrough = null
       audio.onerror = null
       tryStreamUrls(urls, idx + 1).then(resolve)
     }, 5000)
-
     audio.oncanplaythrough = () => {
       clearTimeout(timeout)
       audio.oncanplaythrough = null
@@ -463,30 +715,8 @@ function loadMirrorImage(urls, onSuccess, idx = 0) {
 
 audio.addEventListener('ended', () => playTrack(currentIdx + 1))
 
-// ── UI helpers ──
-let voiceoverTimer
-function showVoiceover(text) {
-  voiceover.textContent = text
-  voiceover.classList.add('show')
-  clearTimeout(voiceoverTimer)
-  voiceoverTimer = setTimeout(() => voiceover.classList.remove('show'), 2500)
-}
-
-let volumeTimer
-function showVolume() {
-  volumeFill.style.width = `${volume * 100}%`
-  volumeBar.classList.add('show')
-  clearTimeout(volumeTimer)
-  volumeTimer = setTimeout(() => volumeBar.classList.remove('show'), 1200)
-}
-
-function updatePlayIcon() {
-  iconPlay.style.display = isPlaying ? 'none' : 'block'
-  iconPause.style.display = isPlaying ? 'block' : 'none'
-}
-
-// ── Button handlers ──
-document.getElementById('btnPlay').addEventListener('click', async () => {
+// ── Button Handlers ──
+async function handlePlayPause() {
   if (!tracks.length) {
     await fetchTracks()
     if (queue.length) playTrack(0)
@@ -495,72 +725,124 @@ document.getElementById('btnPlay').addEventListener('click', async () => {
   if (isPlaying) {
     audio.pause()
     isPlaying = false
-    led.className = 'led'
+    setLED('off')
   } else {
     if (currentIdx < 0) {
       playTrack(0)
-    } else {
-      audio.play()
-      isPlaying = true
-      led.className = 'led playing'
+      return
     }
+    audio.play()
+    isPlaying = true
+    setLED('playing')
   }
-  updatePlayIcon()
-})
+  updateCenterButton()
+}
 
-document.getElementById('btnNext').addEventListener('click', () => {
+function handleNext() {
   if (!queue.length) return
   playTrack(currentIdx + 1)
-})
+}
 
-document.getElementById('btnPrev').addEventListener('click', () => {
+function handlePrev() {
   if (!queue.length) return
-  // If more than 3 seconds in, restart; otherwise go previous
   if (audio.currentTime > 3) {
     audio.currentTime = 0
   } else {
     playTrack(currentIdx - 1)
   }
-})
+}
 
-document.getElementById('btnVolUp').addEventListener('click', () => {
+function handleVolUp() {
   volume = Math.min(1, volume + 0.1)
   audio.volume = volume
   showVolume()
-})
+}
 
-document.getElementById('btnVolDown').addEventListener('click', () => {
+function handleVolDown() {
   volume = Math.max(0, volume - 0.1)
   audio.volume = volume
   showVolume()
-})
+}
 
-// ── Keyboard controls ──
+// ── UI Helpers ──
+function showVoiceover(text) {
+  trackInfoEl.textContent = text
+}
+
+let volumeTimer
+function showVolume() {
+  volumeFillEl.style.width = `${volume * 100}%`
+  volumeBarEl.classList.add('show')
+  clearTimeout(volumeTimer)
+  volumeTimer = setTimeout(() => volumeBarEl.classList.remove('show'), 1200)
+}
+
+function updateCenterButton() {
+  centerMat.map = isPlaying ? pauseTexture : playTexture
+  centerMat.needsUpdate = true
+}
+
+let ledPulse = 0
+function setLED(state) {
+  if (state === 'playing') {
+    ledMat.color.set(0x44ff44)
+    ledMesh.userData.ledState = 'playing'
+  } else if (state === 'loading') {
+    ledMat.color.set(0xffaa00)
+    ledMesh.userData.ledState = 'loading'
+  } else {
+    ledMat.color.set(0x222222)
+    ledMesh.userData.ledState = 'off'
+  }
+}
+
+// ── Keyboard Controls ──
 document.addEventListener('keydown', e => {
-  switch(e.code) {
-    case 'Space':
-      e.preventDefault()
-      document.getElementById('btnPlay').click()
-      break
-    case 'ArrowRight':
-      document.getElementById('btnNext').click()
-      break
-    case 'ArrowLeft':
-      document.getElementById('btnPrev').click()
-      break
-    case 'ArrowUp':
-      e.preventDefault()
-      document.getElementById('btnVolUp').click()
-      break
-    case 'ArrowDown':
-      e.preventDefault()
-      document.getElementById('btnVolDown').click()
-      break
+  switch (e.code) {
+    case 'Space': e.preventDefault(); handlePlayPause(); break
+    case 'ArrowRight': handleNext(); break
+    case 'ArrowLeft': handlePrev(); break
+    case 'ArrowUp': e.preventDefault(); handleVolUp(); break
+    case 'ArrowDown': e.preventDefault(); handleVolDown(); break
   }
 })
 
-// Pre-fetch tracks on load
+// ══════════════════════════════════════
+// Animation Loop
+// ══════════════════════════════════════
+const clock = new THREE.Clock()
+
+function animate() {
+  requestAnimationFrame(animate)
+  const t = clock.getElapsedTime()
+
+  controls.update()
+
+  // LED pulse for loading state
+  if (ledMesh.userData.ledState === 'loading') {
+    const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 6))
+    ledMat.color.set(0xffaa00)
+    ledMat.opacity = pulse
+  }
+
+  renderer.render(scene, camera)
+}
+
+// ══════════════════════════════════════
+// Resize
+// ══════════════════════════════════════
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(window.innerWidth, window.innerHeight)
+})
+
+// ══════════════════════════════════════
+// Init
+// ══════════════════════════════════════
 fetchTracks()
+animate()
+
 </script>
 </body>
 </html>
