@@ -2,7 +2,7 @@
   <img src="og-image.png" width="480" />
 </p>
 
-# Shuffle 2.0
+# Shuffle 3D
 
 A 3D iPod Shuffle that plays random tracks from the [Open Audio Protocol](https://openaudio.org).
 
