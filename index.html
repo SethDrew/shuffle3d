@@ -49,7 +49,7 @@
   }
 
   .track-info {
-    bottom: 38px; left: 50%;
+    bottom: 30px; left: 50%;
     transform: translateX(-50%);
     text-align: center;
     white-space: nowrap;
@@ -62,7 +62,7 @@
   }
 
   .footer {
-    bottom: 20px; left: 50%;
+    bottom: 12px; left: 50%;
     transform: translateX(-50%);
     pointer-events: auto;
   }
@@ -90,25 +90,52 @@
 
   .led-strip-wrap {
     position: fixed;
-    bottom: 58px; left: 50%;
+    bottom: 52px; left: 50%;
     transform: translateX(-50%);
     z-index: 10;
-    pointer-events: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
   }
   .led-strip-wrap canvas { display: block; }
-  .led-mode {
-    position: fixed;
-    bottom: 70px; right: 24px;
-    z-index: 11;
+  .led-dots {
+    display: flex;
+    gap: 6px;
+    padding: 2px 0;
+  }
+  .led-dots span {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    transition: background 0.3s, transform 0.3s;
+  }
+  .led-dots span.active {
+    background: rgba(255,255,255,0.6);
+    transform: scale(1.3);
+  }
+  .led-strip-wrap:hover .led-dots span {
+    background: rgba(255,255,255,0.35);
+  }
+  .led-strip-wrap:hover .led-dots span.active {
+    background: rgba(255,255,255,0.8);
+  }
+  .led-label {
+    position: absolute;
+    top: -18px; left: 50%;
+    transform: translateX(-50%);
     font-size: 8px;
-    color: rgba(255,255,255,0.2);
-    cursor: pointer;
+    color: rgba(255,255,255,0.5);
     letter-spacing: 0.5px;
     font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    white-space: nowrap;
     user-select: none;
-    transition: color 0.2s;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
   }
-  .led-mode:hover { color: rgba(255,255,255,0.45); }
+  .led-label.show { opacity: 1; }
 
 </style>
 </head>
@@ -122,10 +149,13 @@
 <div class="overlay footer">
   <a href="https://openaudio.org" target="_blank" rel="noopener">Powered by Open Audio</a>
 </div>
-<div class="led-strip-wrap">
+<div class="led-strip-wrap" id="ledWrap">
+  <div class="led-label" id="ledLabel">WATERFALL</div>
   <canvas id="ledCanvas"></canvas>
+  <div class="led-dots" id="ledDots">
+    <span class="active"></span><span></span><span></span>
+  </div>
 </div>
-<div class="led-mode" id="ledMode">WATERFALL</div>
 
 <script type="importmap">
 {
@@ -647,6 +677,7 @@ function loadState() {
 
 // Save position periodically while playing
 setInterval(() => { if (isPlaying) saveState() }, 3000)
+window.addEventListener('beforeunload', saveState)
 
 const trackInfoEl = document.getElementById('trackInfo')
 const volumeBarEl = document.getElementById('volumeBar')
@@ -682,14 +713,14 @@ function shuffleArray(arr) {
   }
 }
 
-async function fetchTracks() {
+async function fetchTracks(replaceQueue = true) {
   setLED('loading')
   try {
     const res = await fetch(`${API}/tracks/trending?limit=50`)
     const json = await res.json()
     tracks = json.data || []
     shuffleArray(tracks)
-    queue = [...tracks]
+    if (replaceQueue) queue = [...tracks]
   } catch (e) {
     console.error('Failed to fetch tracks:', e)
     showVoiceover('Connection error')
@@ -1465,7 +1496,7 @@ class TimbreEffect {
 function initLedStrip(THREE, colorTheme, audio) {
   const canvas = document.getElementById('ledCanvas')
   const ctx = canvas.getContext('2d')
-  const toggle = document.getElementById('ledMode')
+  const dots = document.getElementById('ledDots').children
 
   // Retina
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -1491,11 +1522,18 @@ function initLedStrip(THREE, colorTheme, audio) {
   let mode = modes[0]
   const dark = Array.from({ length: N }, () => [0, 0, 0])
 
-  // Toggle
-  toggle.addEventListener('click', () => {
+  // Toggle — click anywhere on the strip to cycle effect
+  const label = document.getElementById('ledLabel')
+  let labelTimer = null
+  document.getElementById('ledWrap').addEventListener('click', () => {
+    dots[modeIdx].classList.remove('active')
     modeIdx = (modeIdx + 1) % modes.length
     mode = modes[modeIdx]
-    toggle.textContent = modeLabels[mode]
+    dots[modeIdx].classList.add('active')
+    label.textContent = modeLabels[mode]
+    label.classList.add('show')
+    clearTimeout(labelTimer)
+    labelTimer = setTimeout(() => label.classList.remove('show'), 1200)
   })
 
   const GAIN = 1.4  // global brightness boost
@@ -1599,6 +1637,7 @@ function initLedStrip(THREE, colorTheme, audio) {
       if (tb) tb.updateColor(r, g, b)
     },
 
+
     update(dt, isPlaying) {
       if (!analyser || !isPlaying) { draw(dark); return }
       analyser.getFloatFrequencyData(freqBuf)
@@ -1663,7 +1702,6 @@ if (saved) {
   currentIdx = saved.currentIdx
   volume = saved.volume ?? 0.8
   audio.volume = volume
-
   const track = queue[currentIdx]
   if (track) {
     const streamUrls = getStreamUrls(track.stream)
@@ -1689,8 +1727,8 @@ if (saved) {
       })
     }
   }
-  // Refresh trending in background so next/prev have fresh data
-  fetchTracks()
+  // Refresh trending in background without replacing the restored queue
+  fetchTracks(false)
 } else {
   fetchTracks()
 }
