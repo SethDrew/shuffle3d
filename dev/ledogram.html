@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LEDogram — Effect Preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #111; color: #ccc;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 13px;
+    padding: 20px;
+  }
+  h1 { font-size: 16px; font-weight: 500; margin-bottom: 12px; color: #fff; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .controls label { color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+  select, button {
+    background: #222; color: #ccc; border: 1px solid #333;
+    padding: 6px 12px; border-radius: 4px; font-family: inherit; font-size: 12px;
+    cursor: pointer;
+  }
+  select:hover, button:hover { border-color: #555; }
+  button.primary { background: #2a5a2a; border-color: #3a7a3a; color: #8f8; }
+  button.primary:hover { background: #3a7a3a; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .drop-zone {
+    border: 2px dashed #333; border-radius: 8px;
+    padding: 24px; text-align: center; color: #555;
+    margin-bottom: 16px; transition: all 0.2s;
+  }
+  .drop-zone.over { border-color: #888; color: #aaa; background: #1a1a1a; }
+  .drop-zone.loaded { border-color: #3a7a3a; border-style: solid; color: #8f8; }
+  #status { color: #888; font-size: 11px; margin-bottom: 12px; min-height: 16px; }
+  .output { margin-top: 16px; }
+  .output canvas {
+    display: block; margin-bottom: 8px;
+    border: 1px solid #222; border-radius: 4px;
+  }
+  .section-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: #555; margin-bottom: 4px;
+  }
+  .keyframes-row { display: flex; gap: 2px; margin-bottom: 4px; align-items: center; }
+  .keyframes-row .time { font-size: 9px; color: #555; width: 36px; text-align: right; margin-right: 4px; }
+  .keyframes-row canvas { border: 1px solid #222; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<h1>LEDogram — Effect Preview</h1>
+
+<div class="drop-zone" id="dropZone">
+  Drop audio file here (WAV / MP3) or click to browse
+  <input type="file" accept="audio/*" id="fileInput" style="display:none">
+</div>
+
+<div class="controls">
+  <div>
+    <label>Effect</label><br>
+    <select id="effectSelect">
+      <option value="waterfall">Waterfall</option>
+      <option value="spectrum">Spectrum</option>
+      <option value="timbre">Timbre</option>
+    </select>
+  </div>
+  <div>
+    <label>Color</label><br>
+    <select id="colorSelect">
+      <option value="255,40,0">Red</option>
+      <option value="64,176,255">Blue</option>
+      <option value="80,208,80">Green</option>
+      <option value="196,136,255">Purple</option>
+      <option value="255,216,77">Gold</option>
+      <option value="212,212,212">Silver</option>
+    </select>
+  </div>
+  <div>
+    <label>Duration (s)</label><br>
+    <select id="durSelect">
+      <option value="15">15</option>
+      <option value="30" selected>30</option>
+      <option value="60">60</option>
+      <option value="0">Full</option>
+    </select>
+  </div>
+  <div style="align-self:flex-end">
+    <button id="generateBtn" class="primary" disabled>Generate</button>
+    <button id="saveBtn" disabled>Save PNG</button>
+  </div>
+</div>
+
+<div id="status"></div>
+
+<div class="output" id="output" style="display:none">
+  <div class="section-label">LEDogram</div>
+  <canvas id="ledogram"></canvas>
+  <div class="section-label" style="margin-top:12px">Key Frames</div>
+  <div id="keyframes"></div>
+</div>
+
+<script type="module">
+import { WaterfallEffect, SpectrumEffect, TimbreEffect } from '../led-strip.js'
+
+// ══════════════════════════════════════
+// Radix-2 FFT
+// ══════════════════════════════════════
+function fft(re, im) {
+  const n = re.length
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1
+    while (j & bit) { j ^= bit; bit >>= 1 }
+    j ^= bit
+    if (i < j) {
+      [re[i], re[j]] = [re[j], re[i]];
+      [im[i], im[j]] = [im[j], im[i]]
+    }
+  }
+  for (let len = 2; len <= n; len *= 2) {
+    const ang = -2 * Math.PI / len
+    const wRe = Math.cos(ang), wIm = Math.sin(ang)
+    for (let i = 0; i < n; i += len) {
+      let cRe = 1, cIm = 0
+      for (let j = 0; j < len / 2; j++) {
+        const uRe = re[i+j], uIm = im[i+j]
+        const vRe = re[i+j+len/2]*cRe - im[i+j+len/2]*cIm
+        const vIm = re[i+j+len/2]*cIm + im[i+j+len/2]*cRe
+        re[i+j] = uRe + vRe; im[i+j] = uIm + vIm
+        re[i+j+len/2] = uRe - vRe; im[i+j+len/2] = uIm - vIm
+        const nRe = cRe*wRe - cIm*wIm
+        cIm = cRe*wIm + cIm*wRe; cRe = nRe
+      }
+    }
+  }
+}
+
+// ══════════════════════════════════════
+// Offline Audio Processing
+// ══════════════════════════════════════
+async function processAudio(audioBuffer, effectName, color, maxDuration, onProgress) {
+  const sr = audioBuffer.sampleRate
+  const raw = audioBuffer.getChannelData(0)
+  const maxSamples = maxDuration > 0 ? Math.min(raw.length, maxDuration * sr) : raw.length
+  const samples = raw.subarray(0, maxSamples)
+
+  const fftSize = 2048
+  const fps = 30
+  const spf = Math.floor(sr / fps)  // samples per frame
+  const numFrames = Math.floor(samples.length / spf)
+  const numLeds = 60
+  const dt = 1 / fps
+
+  // Hann window
+  const win = new Float32Array(fftSize)
+  for (let i = 0; i < fftSize; i++) win[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / (fftSize - 1)))
+
+  // Effect
+  const rgb = color.split(',').map(Number)
+  let effect
+  if (effectName === 'waterfall') {
+    effect = new WaterfallEffect(numLeds, rgb, fftSize / 2, sr)
+  } else if (effectName === 'spectrum') {
+    effect = new SpectrumEffect(numLeds, fftSize / 2, sr, rgb)
+  } else {
+    effect = new TimbreEffect(numLeds, fftSize / 2, sr)
+  }
+
+  // Smoothing state (mimic AnalyserNode)
+  const smoothed = new Float32Array(fftSize / 2)
+  const smoothing = 0.85
+
+  // Output
+  const ledData = new Uint8Array(numFrames * numLeds * 3)
+
+  for (let f = 0; f < numFrames; f++) {
+    const center = f * spf + spf
+    const start = Math.max(0, center - fftSize)
+
+    // Time domain: raw samples (unwindowed) for RMS
+    const timeData = new Float32Array(fftSize)
+    for (let i = 0; i < fftSize; i++) {
+      const idx = start + i
+      timeData[i] = idx < samples.length ? samples[idx] : 0
+    }
+
+    // FFT: windowed samples
+    const re = new Float32Array(fftSize)
+    const im = new Float32Array(fftSize)
+    for (let i = 0; i < fftSize; i++) re[i] = timeData[i] * win[i]
+
+    fft(re, im)
+
+    // Magnitude → dB (like getFloatFrequencyData)
+    const freqData = new Float32Array(fftSize / 2)
+    for (let k = 0; k < fftSize / 2; k++) {
+      const mag = Math.sqrt(re[k]*re[k] + im[k]*im[k])
+      const db = 20 * Math.log10(Math.max(mag / fftSize, 1e-20))
+      smoothed[k] = smoothing * smoothed[k] + (1 - smoothing) * db
+      freqData[k] = smoothed[k]
+    }
+
+    // Run effect
+    const colors = effect.render(freqData, timeData, dt)
+
+    // Store
+    for (let l = 0; l < numLeds; l++) {
+      const idx = (f * numLeds + l) * 3
+      ledData[idx] = colors[l][0]
+      ledData[idx+1] = colors[l][1]
+      ledData[idx+2] = colors[l][2]
+    }
+
+    // Yield periodically for UI
+    if (f % 150 === 0) {
+      onProgress(f / numFrames)
+      await new Promise(r => setTimeout(r, 0))
+    }
+  }
+
+  onProgress(1)
+  return { ledData, numFrames, numLeds, fps, duration: samples.length / sr }
+}
+
+// ══════════════════════════════════════
+// LEDogram Renderer
+// ══════════════════════════════════════
+function renderLedogram(canvas, data) {
+  const { ledData, numFrames, numLeds, fps, duration } = data
+  const GAMMA = 0.6
+  const W = 900, H = 450
+
+  // Native resolution canvas
+  const off = document.createElement('canvas')
+  off.width = numFrames; off.height = numLeds
+  const octx = off.getContext('2d')
+  const img = octx.createImageData(numFrames, numLeds)
+  const px = img.data
+
+  for (let f = 0; f < numFrames; f++) {
+    for (let l = 0; l < numLeds; l++) {
+      const si = (f * numLeds + l) * 3
+      const di = (l * numFrames + f) * 4
+      const r = ledData[si], g = ledData[si+1], b = ledData[si+2]
+      if (Math.max(r, g, b) < 3) {
+        px[di] = 0; px[di+1] = 0; px[di+2] = 0
+      } else {
+        px[di]   = Math.round(255 * (r/255) ** GAMMA)
+        px[di+1] = Math.round(255 * (g/255) ** GAMMA)
+        px[di+2] = Math.round(255 * (b/255) ** GAMMA)
+      }
+      px[di+3] = 255
+    }
+  }
+  octx.putImageData(img, 0, 0)
+
+  // Scale up with crisp pixels
+  canvas.width = W; canvas.height = H
+  const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingEnabled = false
+  ctx.fillStyle = '#000'
+  ctx.fillRect(0, 0, W, H)
+  ctx.drawImage(off, 0, 0, W, H)
+
+  // Time labels
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'
+  ctx.font = '10px SF Mono, Menlo, monospace'
+  ctx.textAlign = 'center'
+  const interval = duration > 30 ? 5 : 3
+  for (let t = interval; t < duration; t += interval) {
+    const x = (t / duration) * W
+    ctx.fillRect(x, 0, 1, H)
+    ctx.fillText(formatTime(t), x, H - 4)
+  }
+}
+
+function renderKeyFrames(container, data) {
+  const { ledData, numFrames, numLeds } = data
+  const GAMMA = 0.6
+  const N_KEYS = 8
+  container.innerHTML = ''
+
+  for (let k = 0; k < N_KEYS; k++) {
+    const f = Math.floor((k + 0.5) / N_KEYS * numFrames)
+    const t = f / data.fps
+
+    const row = document.createElement('div')
+    row.className = 'keyframes-row'
+
+    const label = document.createElement('span')
+    label.className = 'time'
+    label.textContent = formatTime(t)
+    row.appendChild(label)
+
+    const cv = document.createElement('canvas')
+    cv.width = numLeds * 8; cv.height = 20
+    cv.style.width = (numLeds * 8) + 'px'
+    cv.style.height = '20px'
+    const ctx = cv.getContext('2d')
+
+    for (let l = 0; l < numLeds; l++) {
+      const si = (f * numLeds + l) * 3
+      let r = ledData[si], g = ledData[si+1], b = ledData[si+2]
+      if (Math.max(r, g, b) >= 3) {
+        r = Math.round(255 * (r/255) ** GAMMA)
+        g = Math.round(255 * (g/255) ** GAMMA)
+        b = Math.round(255 * (b/255) ** GAMMA)
+      } else { r = g = b = 0 }
+      ctx.fillStyle = `rgb(${r},${g},${b})`
+      ctx.fillRect(l * 8, 0, 7, 20)
+    }
+
+    row.appendChild(cv)
+    container.appendChild(row)
+  }
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60)
+  const sec = Math.floor(s % 60)
+  return `${m}:${sec.toString().padStart(2, '0')}`
+}
+
+// ══════════════════════════════════════
+// UI Wiring
+// ══════════════════════════════════════
+const dropZone = document.getElementById('dropZone')
+const fileInput = document.getElementById('fileInput')
+const generateBtn = document.getElementById('generateBtn')
+const saveBtn = document.getElementById('saveBtn')
+const statusEl = document.getElementById('status')
+const outputEl = document.getElementById('output')
+const ledogramCanvas = document.getElementById('ledogram')
+const keyframesEl = document.getElementById('keyframes')
+
+let audioBuffer = null
+let fileName = ''
+let lastData = null
+
+dropZone.addEventListener('click', () => fileInput.click())
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over') })
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'))
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('over')
+  if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0])
+})
+fileInput.addEventListener('change', () => { if (fileInput.files.length) loadFile(fileInput.files[0]) })
+
+async function loadFile(file) {
+  statusEl.textContent = 'Decoding audio...'
+  fileName = file.name.replace(/\.[^.]+$/, '')
+  try {
+    const ctx = new AudioContext()
+    const buf = await file.arrayBuffer()
+    audioBuffer = await ctx.decodeAudioData(buf)
+    ctx.close()
+    const dur = audioBuffer.duration
+    dropZone.classList.add('loaded')
+    dropZone.textContent = `${file.name} (${formatTime(dur)}, ${audioBuffer.sampleRate}Hz, ${audioBuffer.numberOfChannels}ch)`
+    generateBtn.disabled = false
+    statusEl.textContent = 'Ready — click Generate'
+  } catch (e) {
+    statusEl.textContent = 'Error decoding: ' + e.message
+  }
+}
+
+generateBtn.addEventListener('click', async () => {
+  if (!audioBuffer) return
+  generateBtn.disabled = true
+  saveBtn.disabled = true
+  const effect = document.getElementById('effectSelect').value
+  const color = document.getElementById('colorSelect').value
+  const dur = parseInt(document.getElementById('durSelect').value)
+
+  statusEl.textContent = 'Processing...'
+  const t0 = performance.now()
+
+  lastData = await processAudio(audioBuffer, effect, color, dur, pct => {
+    statusEl.textContent = `Processing: ${Math.round(pct * 100)}%`
+  })
+
+  const elapsed = ((performance.now() - t0) / 1000).toFixed(1)
+  statusEl.textContent = `Done in ${elapsed}s — ${lastData.numFrames} frames, ${formatTime(lastData.duration)}`
+
+  renderLedogram(ledogramCanvas, lastData)
+  renderKeyFrames(keyframesEl, lastData)
+  outputEl.style.display = 'block'
+  generateBtn.disabled = false
+  saveBtn.disabled = false
+})
+
+saveBtn.addEventListener('click', () => {
+  if (!lastData) return
+  const effect = document.getElementById('effectSelect').value
+  const link = document.createElement('a')
+  link.download = `ledogram_${effect}_${fileName}.png`
+  link.href = ledogramCanvas.toDataURL('image/png')
+  link.click()
+})
+
+statusEl.textContent = 'Load an audio file to begin. Run from shuffle3d/: python3 -m http.server'
+</script>
+</body>
+</html>
