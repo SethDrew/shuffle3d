@@ -1564,54 +1564,6 @@ function initLedStrip(THREE, colorTheme, audio) {
   }
   draw(dark)
 
-  // ── Diagnostic capture: rolling 10s buffer, Shift+D to dump ──
-  const CAP_SECS = 10
-  const CAP_MAX = CAP_SECS * 60  // ~10s at 60fps
-  const capBuf = []
-  let capTime = 0
-
-  function capRecord(dt, freqData, timeData, colors) {
-    // RMS from time-domain
-    let s = 0
-    for (let i = 0; i < timeData.length; i++) s += timeData[i] * timeData[i]
-    const rms = Math.sqrt(s / timeData.length)
-
-    // Quantize freq to int dB (saves ~70% JSON size)
-    const freq = new Int8Array(freqData.length)
-    for (let i = 0; i < freqData.length; i++) freq[i] = Math.max(-127, Math.round(freqData[i]))
-
-    capTime += dt
-    capBuf.push({ t: Math.round(capTime * 1000) / 1000, dt: Math.round(dt * 1000) / 1000, mode, rms: Math.round(rms * 10000) / 10000, freq: Array.from(freq), leds: colors })
-    if (capBuf.length > CAP_MAX) capBuf.shift()
-  }
-
-  function capDump() {
-    if (!capBuf.length) return
-    const payload = {
-      capturedAt: new Date().toISOString(),
-      themeColor: rgb.map(v => Math.round(v)),
-      themeHex: colorTheme.body,
-      sampleRate: audioCtx?.sampleRate || 44100,
-      fftSize: analyser?.fftSize || 2048,
-      numLeds: N,
-      numFrames: capBuf.length,
-      durationSecs: Math.round((capBuf[capBuf.length - 1].t - capBuf[0].t) * 100) / 100,
-      frames: capBuf
-    }
-    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `led-capture-${Date.now()}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    console.log(`LED capture: ${capBuf.length} frames, ${payload.durationSecs}s`)
-  }
-
-  document.addEventListener('keydown', e => {
-    if (e.shiftKey && e.key === 'D') capDump()
-  })
-
   return {
     initAudio() {
       if (audioCtx) {
@@ -1651,7 +1603,6 @@ function initLedStrip(THREE, colorTheme, audio) {
       } else {
         colors = tb.render(freqBuf, timeBuf, dt)
       }
-      capRecord(dt, freqBuf, timeBuf, colors)
       draw(colors)
     }
   }
