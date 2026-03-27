@@ -969,7 +969,8 @@ class WaterfallEffect {
     this.rBuf = new Float32Array(n - this.mid)
 
     // Center source buffers: scroll from center toward dead band boundaries
-    this.breatheAmp = 10
+    this.breatheMin = 5
+    this.breatheAmp = 15
     this.ctrL = new Float32Array(this.breatheAmp)
     this.ctrR = new Float32Array(this.breatheAmp)
 
@@ -1051,7 +1052,7 @@ class WaterfallEffect {
       rawOffset = this.breatheAmp * 0.5 * (1 + Math.cos(Math.PI * t))
     }
 
-    const offset = Math.min(rawOffset | 0, this.breatheAmp)
+    const offset = Math.max(Math.min(rawOffset | 0, this.breatheAmp), this.breatheMin)
 
     // Combine outer waterfall into full strip
     const n = this.n, mid = this.mid
